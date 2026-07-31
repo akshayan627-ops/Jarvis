@@ -1,0 +1,210 @@
+
+> dev
+> next dev
+
+▲ Next.js 16.2.6 (Turbopack)
+- Local:         http://localhost:3000
+- Network:       http://192.168.2.200:3000
+- Environments: .env.local
+✓ Ready in 1626ms
+
+ GET /api/health 503 in 1863ms (next.js: 1805ms, application-code: 59ms)
+○ Compiling / ...
+ GET / 200 in 75ms (next.js: 13ms, application-code: 61ms)
+ GET / 200 in 113ms (next.js: 19ms, application-code: 94ms)
+ GET /api/notifications 500 in 633ms (next.js: 592ms, application-code: 41ms)
+ GET / 200 in 316ms (next.js: 15ms, application-code: 301ms)
+ GET /api/notifications 500 in 78ms (next.js: 52ms, application-code: 26ms)
+ GET /api/notifications 500 in 58ms (next.js: 15ms, application-code: 43ms)
+{"service":"jarvisos","event":"llm.failed","at":"2026-07-30T19:41:35.363Z","provider":"groq","reason":"Connection error."}
+{"service":"jarvisos","event":"llm.failed","at":"2026-07-30T19:42:00.541Z","provider":"ollama","reason":"The operation was aborted due to timeout"}
+[NaturalResponse] Error: Error: No verified LLM provider completed the request. The operation was aborted due to timeout
+    at routeLlm (src\lib\llm\router.ts:54:9)
+    at async generateNaturalResponse (src\lib\planner.ts:293:24)
+    at async runLocalMode (src\app\api\chat\route.ts:53:16)
+  52 |     } catch (error) { lastError = error; audit("llm.failed", { provider: providers[index],...
+  53 |   }
+> 54 |   throw new Error(`No verified LLM provider completed the request. ${lastError instanceof ...
+     |         ^
+  55 | }
+  56 |
+  57 | export async function getLlmStatus() {
+ POST /api/chat 200 in 30.4s (next.js: 2.1s, application-code: 28.3s)
+ GET /api/notifications 500 in 192ms (next.js: 110ms, application-code: 82ms)
+ GET /api/businesses 200 in 1678ms (next.js: 1628ms, application-code: 50ms)
+ GET /api/notifications 500 in 59ms (next.js: 18ms, application-code: 41ms)
+ POST /api/businesses 200 in 52ms (next.js: 14ms, application-code: 37ms)
+ GET /api/tasks 500 in 716ms (next.js: 678ms, application-code: 38ms)
+ GET /api/notifications 500 in 27ms (next.js: 9ms, application-code: 18ms)
+ GET /api/settings 200 in 869ms (next.js: 677ms, application-code: 193ms)
+ GET /api/settings 200 in 55ms (next.js: 11ms, application-code: 44ms)
+{"service":"jarvisos","event":"llm.failed","at":"2026-07-30T19:44:59.203Z","provider":"groq","reason":"Connection error."}
+{"service":"jarvisos","event":"llm.failed","at":"2026-07-30T19:45:24.392Z","provider":"ollama","reason":"The operation was aborted due to timeout"}
+[NaturalResponse] Error: Error: No verified LLM provider completed the request. The operation was aborted due to timeout
+    at routeLlm (src\lib\llm\router.ts:54:9)
+    at async generateNaturalResponse (src\lib\planner.ts:293:24)
+    at async runLocalMode (src\app\api\chat\route.ts:53:16)
+  52 |     } catch (error) { lastError = error; audit("llm.failed", { provider: providers[index],...
+  53 |   }
+> 54 |   throw new Error(`No verified LLM provider completed the request. ${lastError instanceof ...
+     |         ^
+  55 | }
+  56 |
+  57 | export async function getLlmStatus() {
+ POST /api/chat 200 in 26.5s (next.js: 10ms, application-code: 26.5s)
+ GET /api/settings 200 in 93ms (next.js: 23ms, application-code: 70ms)
+  Reload env: .env.local
+ GET /api/settings 200 in 417ms (next.js: 253ms, application-code: 164ms)
+{"service":"jarvisos","event":"llm.failed","at":"2026-07-30T19:47:58.330Z","provider":"groq","reason":"Connection error."}
+{"service":"jarvisos","event":"llm.failed","at":"2026-07-30T19:48:23.351Z","provider":"ollama","reason":"The operation was aborted due to timeout"}
+[NaturalResponse] Error: Error: No verified LLM provider completed the request. The operation was aborted due to timeout
+    at routeLlm (src\lib\llm\router.ts:54:9)
+    at async generateNaturalResponse (src\lib\planner.ts:293:24)
+    at async runLocalMode (src\app\api\chat\route.ts:53:16)
+  52 |     } catch (error) { lastError = error; audit("llm.failed", { provider: providers[index],...
+  53 |   }
+> 54 |   throw new Error(`No verified LLM provider completed the request. ${lastError instanceof ...
+     |         ^
+  55 | }
+  56 |
+  57 | export async function getLlmStatus() {
+ POST /api/chat 200 in 26.6s (next.js: 263ms, application-code: 26.3s)
+{"service":"jarvisos","event":"llm.failed","at":"2026-07-30T19:48:54.267Z","provider":"groq","reason":"Connection error."}
+{"service":"jarvisos","event":"llm.completed","at":"2026-07-30T19:49:24.190Z","provider":"ollama","model":"qwen2.5-coder:7b","fallbackUsed":true}
+ POST /api/chat 200 in 30.2s (next.js: 193ms, application-code: 30.0s)
+{"service":"jarvisos","event":"llm.failed","at":"2026-07-30T19:55:06.760Z","provider":"groq","reason":"Connection error."}
+{"service":"jarvisos","event":"llm.completed","at":"2026-07-30T19:55:34.181Z","provider":"ollama","model":"qwen2.5-coder:7b","fallbackUsed":true}
+ POST /api/chat 200 in 27.8s (next.js: 84ms, application-code: 27.7s)
+ POST /api/chat 200 in 363ms (next.js: 318ms, application-code: 44ms)
+ GET / 200 in 1091ms (next.js: 369ms, application-code: 721ms)
+ GET /api/notifications 500 in 279ms (next.js: 247ms, application-code: 31ms)
+ GET / 200 in 218ms (next.js: 32ms, application-code: 186ms)
+ GET /api/notifications 500 in 42ms (next.js: 15ms, application-code: 27ms)
+ GET /api/settings 200 in 265ms (next.js: 172ms, application-code: 93ms)
+ GET /api/notifications 500 in 58ms (next.js: 18ms, application-code: 40ms)
+ GET / 200 in 272ms (next.js: 18ms, application-code: 254ms)
+ GET /api/notifications 500 in 84ms (next.js: 42ms, application-code: 42ms)
+ GET /api/settings 200 in 75ms (next.js: 23ms, application-code: 52ms)
+ GET /api/notifications 500 in 20ms (next.js: 7ms, application-code: 14ms)
+ GET /api/notifications 500 in 17ms (next.js: 6ms, application-code: 11ms)
+ GET /api/notifications 500 in 12ms (next.js: 4ms, application-code: 8ms)
+ GET /api/notifications 500 in 13ms (next.js: 5ms, application-code: 8ms)
+ GET /api/settings 200 in 69ms (next.js: 17ms, application-code: 52ms)
+ GET /api/settings 200 in 63ms (next.js: 10ms, application-code: 53ms)
+ GET /api/settings 200 in 70ms (next.js: 11ms, application-code: 60ms)
+ GET /api/settings 200 in 53ms (next.js: 11ms, application-code: 43ms)
+ GET /api/settings 200 in 46ms (next.js: 9ms, application-code: 38ms)
+ GET /api/settings 200 in 50ms (next.js: 10ms, application-code: 40ms)
+ GET /api/settings 200 in 87ms (next.js: 41ms, application-code: 46ms)
+ GET /api/settings 200 in 62ms (next.js: 11ms, application-code: 51ms)
+ GET /api/settings 200 in 57ms (next.js: 14ms, application-code: 43ms)
+ GET /api/settings 200 in 54ms (next.js: 8ms, application-code: 47ms)
+{"service":"jarvisos","event":"llm.failed","at":"2026-07-30T20:49:03.470Z","provider":"groq","reason":"Connection error."}
+ GET /api/notifications 500 in 133ms (next.js: 65ms, application-code: 68ms)
+○ Compiling /api/approvals ...
+ GET /api/leads? 200 in 20.7s (next.js: 20.5s, application-code: 235ms)
+ GET /api/approvals?status=pending 500 in 25.9s (next.js: 25.7s, application-code: 252ms)
+ GET /api/leads 200 in 298ms (next.js: 128ms, application-code: 170ms)
+ GET /api/tasks?status=pending 500 in 2.1s (next.js: 1985ms, application-code: 111ms)
+ GET /api/businesses 200 in 4.7s (next.js: 4.2s, application-code: 538ms)
+○ Compiling /api/memory ...
+ GET /api/notifications 500 in 774ms (next.js: 547ms, application-code: 227ms)
+ GET /api/approvals?status=pending 500 in 782ms (next.js: 752ms, application-code: 30ms)
+ GET /api/leads 200 in 951ms (next.js: 720ms, application-code: 231ms)
+ GET /api/tasks?status=pending 500 in 2.6s (next.js: 1768ms, application-code: 850ms)
+ GET /api/businesses 200 in 3.2s (next.js: 2.4s, application-code: 803ms)
+ GET /api/approvals?status=pending 500 in 3.4s (next.js: 3.1s, application-code: 256ms)
+ GET /api/memory 500 in 24.4s (next.js: 24.1s, application-code: 290ms)
+ GET /api/memory 500 in 10.6s (next.js: 9.7s, application-code: 953ms)
+{"service":"jarvisos","event":"llm.failed","at":"2026-07-30T20:50:13.990Z","provider":"ollama","reason":"The operation was aborted due to timeout"}
+[NaturalResponse] Error: Error: No verified LLM provider completed the request. The operation was aborted due to timeout
+    at routeLlm (src\lib\llm\router.ts:68:9)
+    at async generateNaturalResponse (src\lib\planner.ts:293:24)
+    at async runLocalMode (src\app\api\chat\route.ts:57:16)
+  66 |     } catch (error) { lastError = error; audit("llm.failed", { provider: providers[index],...
+  67 |   }
+> 68 |   throw new Error(`No verified LLM provider completed the request. ${lastError instanceof ...
+     |         ^
+  69 | }
+  70 |
+  71 | export async function getLlmStatus() {
+ POST /api/chat 200 in 79s (next.js: 231ms, application-code: 79s)
+ GET /api/briefing 500 in 31.6s (next.js: 31.6s, application-code: 82ms)
+ GET /api/briefing 500 in 21.2s (next.js: 21.1s, application-code: 50ms)
+ GET /api/notifications 500 in 102ms (next.js: 49ms, application-code: 53ms)
+✓ Finished filesystem cache database compaction in 38.7s
+ GET / 200 in 741ms (next.js: 218ms, application-code: 523ms)
+ GET /api/notifications 500 in 130ms (next.js: 31ms, application-code: 99ms)
+{"service":"jarvisos","event":"llm.failed","at":"2026-07-31T19:48:57.146Z","provider":"groq","reason":"Connection error."}
+ GET /api/leads 200 in 167ms (next.js: 101ms, application-code: 65ms)
+ GET /api/tasks?status=pending 500 in 190ms (next.js: 135ms, application-code: 55ms)
+ GET /api/approvals?status=pending 500 in 153ms (next.js: 112ms, application-code: 42ms)
+ GET /api/businesses 200 in 218ms (next.js: 172ms, application-code: 47ms)
+ GET /api/memory 500 in 257ms (next.js: 233ms, application-code: 23ms)
+ GET /api/leads 200 in 47ms (next.js: 15ms, application-code: 31ms)
+ GET /api/briefing 500 in 135ms (next.js: 78ms, application-code: 57ms)
+ GET /api/tasks?status=pending 500 in 214ms (next.js: 155ms, application-code: 59ms)
+ GET /api/approvals?status=pending 500 in 233ms (next.js: 191ms, application-code: 42ms)
+ GET /api/businesses 200 in 274ms (next.js: 238ms, application-code: 36ms)
+ GET /api/memory 500 in 63ms (next.js: 17ms, application-code: 46ms)
+ GET /api/briefing 500 in 93ms (next.js: 70ms, application-code: 23ms)
+ GET /api/leads? 200 in 175ms (next.js: 33ms, application-code: 142ms)
+ GET /api/tasks 500 in 163ms (next.js: 54ms, application-code: 109ms)
+ GET /api/approvals?status=pending 500 in 112ms (next.js: 30ms, application-code: 82ms)
+ GET /api/notifications 500 in 381ms (next.js: 45ms, application-code: 336ms)
+○ Compiling /api/research ...
+ GET /api/memory? 500 in 2.5s (next.js: 378ms, application-code: 2.1s)
+ GET /api/notifications 500 in 74s (next.js: 8.4s, application-code: 65s)
+{"service":"jarvisos","event":"llm.failed","at":"2026-07-31T19:51:05.623Z","provider":"ollama","reason":"The operation was aborted due to timeout"}
+[NaturalResponse] Error: Error: No verified LLM provider completed the request. The operation was aborted due to timeout
+    at routeLlm (src\lib\llm\router.ts:68:9)
+    at async generateNaturalResponse (src\lib\planner.ts:293:24)
+    at async runLocalMode (src\app\api\chat\route.ts:57:16)
+  66 |     } catch (error) { lastError = error; audit("llm.failed", { provider: providers[index],...
+  67 |   }
+> 68 |   throw new Error(`No verified LLM provider completed the request. ${lastError instanceof ...
+     |         ^
+  69 | }
+  70 |
+  71 | export async function getLlmStatus() {
+ POST /api/chat 200 in 2.7min (next.js: 36ms, application-code: 2.7min)
+ POST /api/research 200 in 2.2min (next.js: 2.2min, application-code: 254ms)
+ GET /api/notifications 500 in 240ms (next.js: 54ms, application-code: 186ms)
+ GET /api/notifications 500 in 292ms (next.js: 254ms, application-code: 38ms)
+ GET /api/notifications 500 in 409ms (next.js: 184ms, application-code: 225ms)
+ GET / 200 in 1270ms (next.js: 385ms, application-code: 885ms)
+ GET /api/notifications 500 in 160ms (next.js: 96ms, application-code: 64ms)
+ GET /api/notifications 500 in 40ms (next.js: 15ms, application-code: 25ms)
+ GET /api/notifications 500 in 47ms (next.js: 18ms, application-code: 29ms)
+ GET /api/notifications 500 in 27ms (next.js: 6ms, application-code: 20ms)
+ GET /api/notifications 500 in 21ms (next.js: 6ms, application-code: 14ms)
+ GET /api/notifications 500 in 28ms (next.js: 9ms, application-code: 18ms)
+ GET / 200 in 1409ms (next.js: 891ms, application-code: 518ms)
+ GET /api/notifications 500 in 345ms (next.js: 303ms, application-code: 41ms)
+{"service":"jarvisos","event":"llm.failed","at":"2026-07-31T20:01:07.915Z","provider":"groq","reason":"Connection error."}
+ GET /api/businesses 200 in 2.2s (next.js: 1845ms, application-code: 338ms)
+ GET /api/notifications 500 in 322ms (next.js: 175ms, application-code: 146ms)
+ DELETE /api/businesses?id=00b6ca7d-09a8-44a4-83ed-122525a4c494 200 in 136ms (next.js: 45ms, application-code: 91ms)
+ POST /api/chat 200 in 36.0s (next.js: 286ms, application-code: 35.7s)
+{"service":"jarvisos","event":"llm.failed","at":"2026-07-31T20:02:08.310Z","provider":"ollama","reason":"The operation was aborted due to timeout"}
+[NaturalResponse] Error: Error: No verified LLM provider completed the request. The operation was aborted due to timeout
+    at routeLlm (src\lib\llm\router.ts:68:9)
+    at async generateNaturalResponse (src\lib\planner.ts:293:24)
+    at async runLocalMode (src\app\api\chat\route.ts:57:16)
+  66 |     } catch (error) { lastError = error; audit("llm.failed", { provider: providers[index],...
+  67 |   }
+> 68 |   throw new Error(`No verified LLM provider completed the request. ${lastError instanceof ...
+     |         ^
+  69 | }
+  70 |
+  71 | export async function getLlmStatus() {
+ GET /api/integrations/google/callback 307 in 871ms (next.js: 792ms, application-code: 79ms)
+ GET /?google=failed 200 in 637ms (next.js: 154ms, application-code: 483ms)
+ GET /api/notifications 500 in 162ms (next.js: 145ms, application-code: 17ms)
+ GET /api/settings 200 in 366ms (next.js: 157ms, application-code: 209ms)
+ GET /api/integrations/google 200 in 804ms (next.js: 768ms, application-code: 35ms)
+ POST /api/integrations/google 200 in 94ms (next.js: 17ms, application-code: 76ms)
+ GET /api/integrations/google/authorize 307 in 479ms (next.js: 437ms, application-code: 43ms)
+  Reload env: .env.local
+  Reload env: .env.local
+[?25h
