@@ -5,8 +5,8 @@ export async function GET() {
   try {
     const briefing = await generateBriefing();
     return NextResponse.json({ briefing });
-  } catch (error) {
-    // Fallback to raw data
+  } catch (err) {
+    console.error("Briefing API error:", err);
     const data = getBriefingData();
     return NextResponse.json({ briefing: data, error: "AI briefing generation failed, raw data returned" });
   }

@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { getLlmStatus } from "@/lib/llm/router";
+import { getEnvVar } from "@/lib/server/settings";
 
 export async function GET() {
   const providers = await getLlmStatus();
 
   const capabilities = {
     leadGeneration: {
-      status: !!process.env.TAVILY_API_KEY ? "live" : "needs_key",
+      status: !!getEnvVar("TAVILY_API_KEY") ? "live" : "needs_key",
       description: "Find leads by niche and location, score them, draft outreach, track interest",
       keyRequired: "TAVILY_API_KEY",
     },
@@ -19,7 +20,7 @@ export async function GET() {
       description: "Generate video scripts, create content projects, get publishing instructions",
     },
     research: {
-      status: !!process.env.TAVILY_API_KEY ? "live" : "needs_key",
+      status: !!getEnvVar("TAVILY_API_KEY") ? "live" : "needs_key",
       description: "Live web research using Tavily",
       keyRequired: "TAVILY_API_KEY",
     },
@@ -40,14 +41,24 @@ export async function GET() {
       description: "Keyword-searchable memory storage",
     },
     googleSheets: {
-      status: !!process.env.GOOGLE_SHEETS_WEBHOOK_URL ? "live" : "needs_key",
+      status: !!getEnvVar("GOOGLE_SHEETS_WEBHOOK_URL") ? "live" : "needs_key",
       description: "Auto-sync leads to Google Sheets",
       keyRequired: "GOOGLE_SHEETS_WEBHOOK_URL",
     },
     browserAutomation: {
-      status: !!process.env.BROWSERBASE_API_KEY ? "configured" : "needs_key",
+      status: !!getEnvVar("BROWSERBASE_API_KEY") ? "configured" : "needs_key",
       description: "Browser automation for posting content",
       keyRequired: "BROWSERBASE_API_KEY",
+    },
+    googleOAuth: {
+      status: !!getEnvVar("GOOGLE_CLIENT_ID") ? "configured" : "needs_key",
+      description: "Google OAuth integration",
+      keyRequired: "GOOGLE_CLIENT_ID",
+    },
+    pexels: {
+      status: !!getEnvVar("PEXELS_API_KEY") ? "configured" : "needs_key",
+      description: "Pexels stock video search",
+      keyRequired: "PEXELS_API_KEY",
     },
     providers,
   };

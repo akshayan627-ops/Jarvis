@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { leads } from "@/db/schema";
 import { readLocalJson, writeLocalJson } from "@/lib/local-store";
-import { eq, ilike, and, or, desc } from "drizzle-orm";
+import { eq, ilike, and, desc } from "drizzle-orm";
 
 interface LocalLead {
   id: string;
@@ -48,11 +48,9 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ leads: result });
     } catch (error) {
       console.error("DB leads error:", error);
-      // Fall through to local
     }
   }
 
-  // Local mode
   const localLeads = readLocalJson<LocalLead>("leads.json");
   let filtered = localLeads;
   if (status) filtered = filtered.filter((l) => l.status === status);
@@ -92,7 +90,6 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // Local mode
   const localLeads = readLocalJson<LocalLead>("leads.json");
   const newLead: LocalLead = {
     id: crypto.randomUUID(),

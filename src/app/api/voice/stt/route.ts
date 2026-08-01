@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Groq } from "groq-sdk";
+import { getEnvVar } from "@/lib/server/settings";
 
 export async function POST(req: NextRequest) {
-  const groqKey = process.env.GROQ_API_KEY;
+  const groqKey = getEnvVar("GROQ_API_KEY");
 
   if (!groqKey) {
     return NextResponse.json(
@@ -21,12 +22,14 @@ export async function POST(req: NextRequest) {
 
     const client = new Groq({ apiKey: groqKey });
 
-    // Convert File to the format Groq expects
+    // Convert File to Blob for Groq SDK
     const bytes = await audioFile.arrayBuffer();
-    const blob = new Blob([bytes], { type: audioFile.type });
+    const fileObj = new File([bytes], audioFile.name || "audio.webm", {
+      type: audioFile.type || "audio/webm",
+    });
 
     const transcription = await client.audio.transcriptions.create({
-      file: blob as any,
+      file: fileObj,
       model: "whisper-large-v3",
       language: "en",
       response_format: "json",

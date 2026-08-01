@@ -13,5 +13,6 @@ export async function POST(req: NextRequest) {
     platform: body.platform || "youtube",
     type: body.type || "video",
   });
-  return NextResponse.json({ project });
+  const instructions = getPublishingInstructions(project);
+  return NextResponse.json({ project, instructions });
 }
