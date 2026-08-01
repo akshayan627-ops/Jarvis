@@ -1,173 +1,169 @@
-# JarvisOS Phase 5 — Voice-First Autopilot
+# JarvisOS — Your AI Business Assistant
 
-This build keeps the current UI, stops auto-opening the chat panel, makes responses shorter by default, uses Canada-wide lead search unless a location is specified, and keeps Piper verbal replies active.
+JarvisOS is a fully functional AI-powered business assistant built with Next.js 16, React 19, and Tailwind CSS. It runs locally and automates your two businesses: **AI Receptionist** and **Content Creation**.
 
-Say **show chat** to reveal the conversation, or **hide chat** to return to orb-only mode.
+## Quick Start
 
----
-
-# JarvisOS
-
-A runnable Next.js base for JarvisOS.
-
-## Fastest way to open on Windows
-
-1. Extract the ZIP.
-2. Double-click `start-jarvis.bat`.
-3. Keep the black terminal window open.
-4. JarvisOS will open at `http://localhost:3000`.
-
-The first launch installs dependencies, so it can take a few minutes.
-
-## Manual launch
+### 1. Install & Run
 
 ```bash
 npm install
 npm run dev
 ```
 
-Then open:
+Open **http://localhost:4173**
 
-```text
-http://localhost:3000
+### 2. Add Your API Keys
+
+**Option A:** Open Jarvis → Settings (gear icon) → paste your keys → click Save
+
+**Option B:** Edit `.env.local` directly and restart
+
+When you save keys in Settings, they automatically update `.env.local` and are applied to Jarvis immediately — no restart needed.
+
+### 3. Minimum Keys to Get Started
+
+| Key | What it does | Get it free |
+|-----|-------------|-------------|
+| `GEMINI_API_KEY` | AI responses, planning, content creation | [Google AI Studio](https://aistudio.google.com/apikey) |
+| `TAVILY_API_KEY` | Lead discovery, web research | [Tavily](https://tavily.com) — 1000 free searches/month |
+
+That's it. Add those two keys and Jarvis is fully operational.
+
+---
+
+## What Works
+
+### 🎯 AI Receptionist Business (CallPilotAI)
+
+- **Find leads** — "Jarvis, find 10 plumbers in Toronto" — searches Tavily, scores leads, saves to CRM
+- **Deduplication** — Never contacts the same person twice (checked by email + phone)
+- **Outreach drafts** — Auto-generates personalized outreach emails for each lead
+- **Follow-ups** — "Jarvis, send follow-ups" — drafts follow-ups for leads that haven't responded (max 3 per lead)
+- **Interest tracking** — Mark leads as interested/not interested, tracked in CRM
+- **Google Sheets sync** — Auto-syncs all leads to Google Sheets via webhook
+- **CSV backup** — All leads also saved to `.jarvis-data/leads-sheet.csv`
+- **Website audit** — "Audit example.com" — checks contact info, booking, after-hours support, chat widgets, and CallPilotAI opportunity score
+
+### 🎬 Content Creation Business
+
+- **Video scripts** — "Create a viral video about AI" — generates optimized scripts for YouTube, TikTok, Instagram, etc.
+- **Content projects** — Tracks all content projects with status (draft → generating → editing → ready → published)
+- **Publishing instructions** — Step-by-step guide for each project: generate video, add music, compile, post to all platforms
+- **Browser automation** — Ready for Browserbase integration to auto-post content
+
+### 📊 Daily Briefing
+
+- **Morning/Evening debrief** — Automatically triggers when you first open Jarvis each day
+- Shows: total leads, new leads today, interested leads, follow-ups needed, active content projects, recent activity
+- Say "Give me my briefing" anytime
+
+### 📷 Webcam
+
+- **"Jarvis, look at my camera"** — Turns on webcam
+- **"Jarvis, turn off camera"** — Turns off webcam
+- Live feed with scan-line effect and JARVIS VISION overlay
+- Camera permission is only requested when you turn it on
+
+### 🧠 Memory
+
+- Keyword-searchable memory storage
+- Categories: general, preference, business, lead, contact, instruction
+- Pin important memories
+
+### 🗣️ Voice
+
+- Click the orb to talk (Chrome/Edge)
+- Press **Ctrl+Space** to switch between voice and text mode
+- Browser TTS speaks responses, Piper TTS supported if configured
+- Say "show chat" / "hide chat" to toggle conversation panel
+
+### 🤖 Multi-LLM Router
+
+- **Gemini** (primary) — planning, reasoning, tool orchestration
+- **Groq** (secondary) — fast responses
+- **Ollama** (fallback) — offline/local mode
+- Automatic fallback chain: Gemini → Groq → Ollama
+
+---
+
+## API Keys Reference
+
+| Key | Required? | What it does | How to get it |
+|-----|-----------|-------------|---------------|
+| `GEMINI_API_KEY` | **Yes** (recommended) | Primary AI provider for all responses | [Google AI Studio](https://aistudio.google.com/apikey) — free tier available |
+| `GROQ_API_KEY` | Optional | Fast AI responses, secondary provider | [Groq Console](https://console.groq.com/keys) — free tier available |
+| `TAVILY_API_KEY` | **Yes** (for leads) | Live web research and lead discovery | [Tavily](https://tavily.com) — 1000 free searches/month |
+| `DATABASE_URL` | Optional | PostgreSQL for persistent storage | [Neon](https://neon.tech) or [Supabase](https://supabase.com) — free tier |
+| `GOOGLE_SHEETS_WEBHOOK_URL` | Optional | Auto-sync leads to Google Sheets | Create Apps Script webhook (see below) |
+| `BROWSERBASE_API_KEY` | Optional | Browser automation for content posting | [Browserbase](https://browserbase.com) |
+| `OLLAMA_URL` | Optional | Local AI fallback | [Ollama](https://ollama.ai) — install + `ollama pull qwen2.5-coder:7b` |
+| `PIPER_EXE` / `PIPER_MODEL` | Optional | Natural voice output | [Piper](https://github.com/rhasspy/piper) + voice model |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Optional | Gmail/Calendar OAuth | [Google Cloud Console](https://console.cloud.google.com) |
+
+### Google Sheets Webhook Setup
+
+1. Create a Google Sheet with columns: id, businessName, niche, website, phone, email, city, region, score, status, createdAt
+2. Go to Extensions → Apps Script
+3. Paste this code:
+
+```javascript
+function doPost(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  var data = JSON.parse(e.postData.contents);
+  sheet.appendRow([data.id, data.businessName, data.niche, data.website, data.phone, data.email, data.city, data.region, data.score, data.status, data.createdAt]);
+  return ContentService.createTextOutput(JSON.stringify({status: "ok"}));
+}
 ```
 
-## Local mode
+4. Deploy → New deployment → Web app → Anyone can access
+5. Copy the URL and paste it as `GOOGLE_SHEETS_WEBHOOK_URL`
 
-JarvisOS now opens even if you do not have API keys or a database yet.
+---
 
-Without keys, the UI works and chat returns honest local-mode responses.
-It will not fake leads, memory, tasks, CRM data, or research.
+## Architecture
 
-## Unlock real features
+- **Frontend:** Next.js 16 + React 19 + Tailwind CSS + Zustand + Framer Motion
+- **Backend:** Next.js API routes
+- **Database:** PostgreSQL (Drizzle ORM) when available, local JSON/CSV fallback
+- **AI:** Gemini (primary) → Groq → Ollama fallback chain
+- **Voice:** Web Speech API (input) + Piper/browser TTS (output)
+- **Webcam:** Browser MediaDevices API with permission toggle
 
-Copy `.env.example` to `.env.local`, then add:
+## Voice Commands
 
-```env
-GROQ_API_KEY=your_groq_key
-TAVILY_API_KEY=your_tavily_key
-DATABASE_URL=your_postgres_url
+- "Jarvis, find 10 plumbers in Toronto"
+- "Jarvis, send follow-ups"
+- "Jarvis, give me my briefing"
+- "Jarvis, look at my camera"
+- "Jarvis, turn off camera"
+- "Jarvis, create a viral video about AI"
+- "Show chat" / "Hide chat"
+- "Audit example.com"
+- "Show my leads"
+- "Research AI receptionist market"
+
+## Keyboard Shortcuts
+
+- **Ctrl+Space** — Toggle voice/text input mode
+- **Click orb** — Start/stop voice input
+
+## Local Mode
+
+Jarvis works without any API keys in local mode:
+- Chat returns honest "needs API key" messages
+- Lead search, research, and content creation require Tavily + Gemini/Groq
+- Webcam, memory, and UI panels work without keys
+- All data is stored in `.jarvis-data/` as JSON/CSV files
+
+---
+
+## Windows Quick Start
+
+Double-click `start-jarvis.bat` or run:
+
+```powershell
+.\start-jarvis.ps1
 ```
 
-What each one unlocks:
-
-- `GROQ_API_KEY` = real AI responses/planning
-- `TAVILY_API_KEY` = live research and lead discovery
-- `DATABASE_URL` = memory, tasks, CRM, leads, businesses, and agent run logs
-
-## Verified
-
-This pass was checked with:
-
-```bash
-npm run typecheck
-npm run build
-```
-
-Both passed.
-
-## Latest update in this build
-
-- Replaced the generated CSS orb with your uploaded J.A.R.V.I.S. orb image in `public/jarvis-orb.jpg`.
-- Removed the date/time block from the top bar while keeping the rest of the UI layout.
-- Added browser voice input using Web Speech Recognition, plus text-to-speech replies.
-- Added microphone level animation so the orb pulses/moves while you talk.
-- Added Settings → API Key Vault for Groq and Tavily/TVLY keys. Keys are saved in this browser and sent with chat/research requests.
-- Added movable answer widgets with a small X close button for longer answers, research, lead, task, and briefing responses.
-
-Voice notes: use Chrome or Edge, allow microphone permission, then click the mic button. Browser TTS voices depend on your Windows/browser voices.
-
-## Voice update
-- Click the orb to talk. The text box will not open unless you press the keyboard button or Ctrl/Cmd+K.
-- Voice input uses your browser microphone speech recognition, so use Chrome or Edge and allow microphone permission.
-- Jarvis tries Piper first for voice output. Install Piper locally, download a `.onnx` voice model, then set `PIPER_EXE` and `PIPER_MODEL` in `.env.local`. If Piper is not configured, it falls back to browser speech.
-
-### Lead quality note
-For best results, ask Jarvis with a niche and city, for example: `find plumbers in Scarborough` or `find dental clinics in Toronto`. The lead agent now filters out AI software/tutorial results and only keeps local service business candidates.
-
-## Phase 4 Lead Autopilot
-
-This build improves automation beyond generic web search. When you ask Jarvis to find leads, it now:
-
-1. Plans niche, city, and target count.
-2. Searches for official local business websites only.
-3. Filters out LinkedIn, YouTube, directories, tutorials, AI tools, and lead-gen platforms.
-4. Opens business websites/contact pages.
-5. Extracts emails and phone numbers when visible.
-6. Scores each lead for CallPilotAI fit.
-7. Saves to CRM and `.jarvis-data/leads-sheet.csv`.
-8. Creates a specialized outreach draft for every saved lead.
-9. If `GOOGLE_SHEETS_WEBHOOK_URL` is set in `.env.local`, it posts the lead row to that webhook too.
-
-Example prompts:
-
-- `Jarvis, find 10 plumbers in Scarborough`
-- `Find 15 dental clinics in Markham and draft outreach`
-- `Get me HVAC leads in Toronto and save them`
-
-For Google Sheets, create a simple Apps Script webhook and put its deployed web app URL in `.env.local`:
-
-```env
-GOOGLE_SHEETS_WEBHOOK_URL=https://script.google.com/macros/s/YOUR_DEPLOYMENT/exec
-```
-
-Jarvis will never claim emails were sent. It only drafts outreach until you add a sending connector and approve the action.
-
-## Phase 6 AgentOS
-
-This package includes the genuine Phase 6 AgentOS foundation:
-
-- Planner → task graph → tool router → specialist agent execution.
-- Canada-wide lead search by default unless a location is named.
-- Concise automation responses by default.
-- Chat/text input stays hidden unless requested or Ctrl+K is pressed.
-- Piper voice endpoint for spoken responses, with browser TTS fallback.
-- In-memory job status endpoint: `/api/agentos/jobs`.
-
-For lead generation, add `TAVILY_API_KEY`. For smart responses, add `GROQ_API_KEY`. For Piper, add `PIPER_EXE` and `PIPER_MODEL` or place Piper and a `.onnx` voice inside `/piper`, `/voices`, or `/models`.
-
-## Phase 7 — Integration OS
-
-Jarvis now has a real multi-provider LLM router and a Phase 7 capability registry.
-
-### Check status
-
-Open:
-
-```bash
-http://localhost:3000/api/phase7/status
-```
-
-### New connector settings
-
-You can add these in `.env.local` or Settings:
-
-```bash
-GROQ_API_KEY=
-GEMINI_API_KEY=
-OLLAMA_BASE_URL=http://localhost:11434
-OLLAMA_MODEL=llama3.1:8b
-TAVILY_API_KEY=
-PIPER_EXE_PATH=
-PIPER_MODEL_PATH=
-NEXT_PUBLIC_SUPABASE_URL=
-SUPABASE_SERVICE_ROLE_KEY=
-BROWSERBASE_API_KEY=
-MEM0_API_KEY=
-NOTION_API_KEY=
-NEXT_PUBLIC_POSTHOG_KEY=
-SENTRY_DSN=
-STRIPE_SECRET_KEY=
-```
-
-### Website audit
-
-```bash
-curl -X POST http://localhost:3000/api/website-audit \
-  -H "Content-Type: application/json" \
-  -d '{"url":"example.com"}'
-```
-
-### Safety
-
-Jarvis can draft and prepare work automatically, but sending emails, publishing content, making purchases, changing your computer, and payments still require approval.
+This will install dependencies, create `.env.local` from `.env.example`, and start Jarvis on port 4173.
