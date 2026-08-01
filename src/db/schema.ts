@@ -1,4 +1,4 @@
-import { pgTable, uuid, text, timestamp, jsonb, integer, boolean, varchar } from "drizzle-orm/pg-core";
+import { pgTable, uuid, text, timestamp, jsonb, integer, boolean } from "drizzle-orm/pg-core";
 
 // ─── Conversations & Messages ───
 export const conversations = pgTable("conversations", {
@@ -149,7 +149,7 @@ export const contentProjects = pgTable("content_projects", {
   status: text("status").default("draft"), // draft | generating | editing | ready | published
   platform: text("platform"), // youtube | tiktok | instagram | twitter | linkedin | all
   aiVideoUrl: text("ai_video_url"),
-  aiVideoProvider: text("ai_video_provider"), // runway | pika | heygen | etc
+  aiVideoProvider: text("ai_video_provider"),
   compiledVideoUrl: text("compiled_video_url"),
   backgroundMusicUrl: text("background_music_url"),
   script: text("script"),
@@ -165,8 +165,8 @@ export const contentProjects = pgTable("content_projects", {
 export const connectors = pgTable("connectors", {
   id: uuid("id").defaultRandom().primaryKey(),
   name: text("name").notNull(),
-  type: text("type").notNull(), // gmail | google_calendar | google_sheets | browserbase | notion | etc
-  status: text("status").default("disconnected"), // connected | disconnected | error
+  type: text("type").notNull(),
+  status: text("status").default("disconnected"),
   config: jsonb("config"),
   lastSyncAt: timestamp("last_sync_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),

@@ -59,7 +59,7 @@ export function HomeScreen() {
         }
       } catch {}
     };
-    fetchStatus();
+    void fetchStatus();
     const interval = setInterval(fetchStatus, 30000);
     return () => clearInterval(interval);
   }, [setProviderStatus]);
@@ -124,10 +124,14 @@ export function HomeScreen() {
           role: "assistant",
           content: response,
           actions: data.actions,
-          widget: data.leads ? { type: "leads", data: data.leads } :
+          widget: data.weather ? { type: "weather", data: data.weather } :
+                  data.time ? { type: "time", data: data.time } :
+                  data.earnings ? { type: "earnings", data: data.earnings } :
+                  data.deals ? { type: "deals", data: data.deals } :
+                  data.leads ? { type: "leads", data: data.leads } :
                   data.research ? { type: "research", data: data.research } :
                   data.audit ? { type: "audit", data: data.audit } :
-                  data.project ? { type: "content", data: data.project } :
+                  data.contentProject ? { type: "content", data: data.contentProject } :
                   data.followUps ? { type: "followups", data: data.followUps } :
                   undefined,
         });
@@ -174,7 +178,7 @@ export function HomeScreen() {
       updateMessage(assistantMsgId, { content: fullText, streaming: false });
       if (!lower.includes("silent") && !lower.includes("quiet")) speak(fullText);
       setChatOpen(true);
-    } catch (error) {
+    } catch {
       addMessage({ role: "assistant", content: "Something went wrong. Try again." });
     } finally {
       setProcessing(false);
@@ -201,6 +205,29 @@ export function HomeScreen() {
       return () => clearTimeout(timer);
     }
   }, [firstLoginToday, briefingShown, addMessage, setChatOpen]);
+
+  // Browser speech fallback
+  const startBrowserSpeechRecognition = useCallback(() => {
+    if (typeof window === "undefined" || !("webkitSpeechRecognition" in window || "SpeechRecognition" in window)) {
+      addMessage({ role: "assistant", content: "Speech recognition not available. Add GROQ_API_KEY for Whisper, or type your message." });
+      return;
+    }
+    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const recognition = new SpeechRecognition();
+    recognition.continuous = false;
+    recognition.interimResults = true;
+    recognition.lang = "en-US";
+    recognition.onstart = () => setListening(true);
+    recognition.onend = () => { setListening(false); setMicLevel(0); };
+    recognition.onresult = (event: any) => {
+      const transcript = event.results[0][0].transcript;
+      setMicLevel(0.5 + Math.random() * 0.5);
+      if (event.results[0].isFinal) sendMessageRef.current?.(transcript);
+    };
+    recognition.onerror = () => { setListening(false); setMicLevel(0); };
+    recognitionRef.current = recognition;
+    recognition.start();
+  }, [setListening, setMicLevel, addMessage]);
 
   // ─── Groq Whisper Audio Recording ───
   const startRecording = useCallback(async () => {
@@ -234,8 +261,7 @@ export function HomeScreen() {
           } else {
             addMessage({ role: "assistant", content: "I couldn't hear you clearly. Try again or type your message." });
           }
-        } catch (err) {
-          // Fallback to browser speech recognition
+        } catch {
           addMessage({ role: "assistant", content: "Whisper unavailable. Add GROQ_API_KEY for accurate speech recognition, or type your message." });
         }
       };
@@ -256,41 +282,16 @@ export function HomeScreen() {
         setMicLevel(avg / 128);
       }, 100);
 
-      // Stop after 30 seconds max
       setTimeout(() => {
         if (mediaRecorderRef.current?.state === "recording") {
           mediaRecorderRef.current.stop();
           clearInterval(levelInterval);
         }
       }, 30000);
-    } catch (err) {
-      // Fallback to browser Web Speech API
+    } catch {
       startBrowserSpeechRecognition();
     }
-  }, [setListening, setMicLevel, addMessage]);
-
-  // Browser speech fallback
-  const startBrowserSpeechRecognition = useCallback(() => {
-    if (typeof window === "undefined" || !("webkitSpeechRecognition" in window || "SpeechRecognition" in window)) {
-      addMessage({ role: "assistant", content: "Speech recognition not available. Add GROQ_API_KEY for Whisper, or type your message." });
-      return;
-    }
-    const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-    const recognition = new SpeechRecognition();
-    recognition.continuous = false;
-    recognition.interimResults = true;
-    recognition.lang = "en-US";
-    recognition.onstart = () => setListening(true);
-    recognition.onend = () => { setListening(false); setMicLevel(0); };
-    recognition.onresult = (event: any) => {
-      const transcript = event.results[0][0].transcript;
-      setMicLevel(0.5 + Math.random() * 0.5);
-      if (event.results[0].isFinal) sendMessageRef.current?.(transcript);
-    };
-    recognition.onerror = () => { setListening(false); setMicLevel(0); };
-    recognitionRef.current = recognition;
-    recognition.start();
-  }, [setListening, setMicLevel, addMessage]);
+  }, [setListening, setMicLevel, addMessage, startBrowserSpeechRecognition]);
 
   // Orb click handler
   const handleOrbClick = () => {
@@ -299,14 +300,13 @@ export function HomeScreen() {
     } else if (isListening) {
       recognitionRef.current?.stop();
     } else {
-      startRecording();
+      void startRecording();
     }
   };
 
   // ─── Autopilot ───
   useEffect(() => {
     if (autopilot.enabled) {
-      // Run autopilot every 5 minutes
       const run = async () => {
         try {
           const resp = await fetch("/api/autopilot", {
@@ -320,7 +320,7 @@ export function HomeScreen() {
           }
         } catch {}
       };
-      run();
+      void run();
       autopilotIntervalRef.current = setInterval(run, 5 * 60 * 1000);
     }
     return () => {

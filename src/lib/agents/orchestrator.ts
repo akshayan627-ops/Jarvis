@@ -1,13 +1,14 @@
-import { findLeads, sendFollowUp, markLeadInterested, getLeads } from "@/lib/agents/lead";
+import { findLeads, sendFollowUp, getLeads } from "@/lib/agents/lead";
 import { tavilyResearch } from "@/lib/agents/research";
 import { auditWebsite } from "@/lib/agents/websiteAuditor";
-import { createContentProject, getPublishingInstructions } from "@/lib/agents/content";
-import { generateBriefing, getBriefingData } from "@/lib/agents/briefing";
-import { routeLlm, type LlmMessage } from "@/lib/llm/router";
+import { generateBriefing } from "@/lib/agents/briefing";
 import { readLocalJson, writeLocalJson } from "@/lib/local-store";
+import { getEnvVar } from "@/lib/server/settings";
+import { runLeadPipeline } from "@/lib/agents/dealPipeline";
+import { createContentPipeline } from "@/lib/agents/contentPipeline";
 
 // ─── Agent Types ───
-export type AgentType = "lead" | "followup" | "content" | "research" | "audit" | "briefing" | "email" | "revenue" | "chat";
+export type AgentType = "lead" | "followup" | "content" | "research" | "audit" | "briefing" | "email" | "deal_pipeline" | "chat";
 
 export interface AgentTask {
   type: AgentType;
@@ -42,14 +43,13 @@ export interface AutopilotConfig {
 export function getAutopilotConfig(): AutopilotConfig {
   const saved = readLocalJson<AutopilotConfig>("autopilot-config.json");
   if (saved.length > 0) return saved[0];
-  // Default config
   const config: AutopilotConfig = {
     enabled: false,
     leadSearchEnabled: true,
     leadSearchNiche: "dental",
     leadSearchLocation: "Canada",
     leadSearchCount: 10,
-    leadSearchIntervalMinutes: 360, // 6 hours
+    leadSearchIntervalMinutes: 360,
     followUpEnabled: true,
     followUpIntervalHours: 24,
     contentEnabled: false,
@@ -70,14 +70,55 @@ export function saveAutopilotConfig(config: AutopilotConfig) {
   writeLocalJson("autopilot-config.json", [config]);
 }
 
-// ─── Fast Intent Detection (no LLM needed) ───
+// ─── Fast Intent Detection (no LLM needed for fast path) ───
 export function detectIntent(message: string): { intent: string; params: Record<string, unknown>; confidence: number } {
   const lower = message.toLowerCase().trim();
+
+  // Weather (Quick Answer)
+  if (/\b(weather|temperature|forecast|climate|how'?s\s+it\s+outside)\b/.test(lower)) {
+    const locMatch = message.match(/(?:in|for|at)\s+([a-zA-Z\s]+)/i);
+    return {
+      intent: "weather",
+      params: { location: locMatch?.[1]?.trim() || "Toronto" },
+      confidence: 0.95,
+    };
+  }
+
+  // Time (Quick Answer)
+  if (/\b(time|clock|date|what\s+time|what\s+day)\b/.test(lower) && !/\b(time\s+to|at\s+the\s+same\s+time)\b/.test(lower)) {
+    const tzMatch = message.match(/(?:in|for|at)\s+([a-zA-Z\_\/]+)/i);
+    return {
+      intent: "time",
+      params: { timezone: tzMatch?.[1]?.trim() || "" },
+      confidence: 0.95,
+    };
+  }
+
+  // Earnings / Revenue (Quick Answer)
+  if (/\b(earnings|revenue|mrr|income|sales|how\s+much\s+(money|revenue|did\s+we\s+make))\b/.test(lower)) {
+    return { intent: "earnings", params: {}, confidence: 0.95 };
+  }
 
   // Webcam
   if (/\b(camera|webcam|look at)\b/.test(lower)) {
     const turnOn = !/\b(off|stop|close|disable)\b/.test(lower);
     return { intent: turnOn ? "webcam_on" : "webcam_off", params: {}, confidence: 0.95 };
+  }
+
+  // Deal Pipeline / Deal Management
+  if (/\b(deal|pipeline|close deal|book demo|deal pipeline)\b/.test(lower)) {
+    if (/\b(run|find|start|search)\b/.test(lower)) {
+      const nicheMatch = lower.match(/(?:for|in)\s+(\w+)(?:\s+in\s+|\s+around\s+)?([a-zA-Z\s]+)?/);
+      return {
+        intent: "run_deal_pipeline",
+        params: {
+          niche: nicheMatch?.[1] || "dental",
+          location: nicheMatch?.[2]?.trim() || getEnvVar("DEFAULT_LEAD_REGION") || "Canada",
+        },
+        confidence: 0.9,
+      };
+    }
+    return { intent: "show_deals", params: {}, confidence: 0.9 };
   }
 
   // Find leads
@@ -89,7 +130,7 @@ export function detectIntent(message: string): { intent: string; params: Record<
       intent: "find_leads",
       params: {
         niche: nicheMatch?.[2] || nicheMatch?.[1] || "services",
-        location: nicheMatch?.[3] || process.env.DEFAULT_LEAD_REGION || "Canada",
+        location: nicheMatch?.[3] || getEnvVar("DEFAULT_LEAD_REGION") || "Canada",
         count: parseInt(countMatch?.[1] || "10"),
       },
       confidence: 0.9,
@@ -117,7 +158,7 @@ export function detectIntent(message: string): { intent: string; params: Record<
     const platformMatch = lower.match(/\b(youtube|tiktok|instagram|twitter|linkedin|all)\b/);
     return {
       intent: "create_content",
-      params: { topic, platform: platformMatch?.[1] || "youtube" },
+      params: { topic: topic || "AI Business Automation", platform: platformMatch?.[1] || "youtube" },
       confidence: 0.9,
     };
   }
@@ -166,8 +207,17 @@ export async function executeAgentTask(task: AgentTask): Promise<AgentTask> {
       case "lead": {
         const result = await findLeads(
           String(task.params.niche || "services"),
-          String(task.params.location || process.env.DEFAULT_LEAD_REGION || "Canada"),
+          String(task.params.location || getEnvVar("DEFAULT_LEAD_REGION") || "Canada"),
           Number(task.params.count || 10)
+        );
+        task.result = result;
+        break;
+      }
+      case "deal_pipeline": {
+        const result = await runLeadPipeline(
+          String(task.params.niche || "dental"),
+          String(task.params.location || getEnvVar("DEFAULT_LEAD_REGION") || "Canada"),
+          Number(task.params.count || 5)
         );
         task.result = result;
         break;
@@ -184,11 +234,10 @@ export async function executeAgentTask(task: AgentTask): Promise<AgentTask> {
         break;
       }
       case "content": {
-        const project = await createContentProject({
-          topic: String(task.params.topic || "AI"),
-          platform: String(task.params.platform || "youtube"),
-          type: "video",
-        });
+        const project = await createContentPipeline(
+          String(task.params.topic || "AI Automation"),
+          String(task.params.platform || "youtube")
+        );
         task.result = project;
         break;
       }
@@ -208,13 +257,12 @@ export async function executeAgentTask(task: AgentTask): Promise<AgentTask> {
         break;
       }
       case "email": {
-        // Generate mailto link for outreach
         const leads = getLeads();
         const unsent = leads.filter((l) => l.email && !l.outreachSent);
         if (unsent.length > 0) {
           const lead = unsent[0];
           const subject = encodeURIComponent(`AI Receptionist for ${lead.businessName}`);
-          const body = encodeURIComponent(lead.outreachDraft || `Hi ${lead.businessName},\n\nI help businesses never miss a call with our AI receptionist service. Would you be open to a quick demo?\n\nBest,\nCallPilotAI Team`);
+          const body = encodeURIComponent(lead.outreachDraft || `Hi ${lead.businessName},\n\nI help businesses never miss a call with our AI receptionist service. Open for a demo?`);
           task.result = { mailtoLink: `mailto:${lead.email}?subject=${subject}&body=${body}`, lead };
         } else {
           task.result = { message: "No unsent outreach emails found." };
@@ -240,13 +288,12 @@ export async function runAutopilotCycle(): Promise<AgentTask[]> {
   const now = new Date();
   const tasks: AgentTask[] = [];
 
-  // Lead search
   if (config.leadSearchEnabled) {
     const lastSearch = config.lastLeadSearch ? new Date(config.lastLeadSearch) : null;
     const minutesSinceLastSearch = lastSearch ? (now.getTime() - lastSearch.getTime()) / 60000 : Infinity;
     if (minutesSinceLastSearch >= config.leadSearchIntervalMinutes) {
       tasks.push({
-        type: "lead",
+        type: "deal_pipeline",
         params: { niche: config.leadSearchNiche, location: config.leadSearchLocation, count: config.leadSearchCount },
         priority: "high",
         status: "pending",
@@ -256,7 +303,6 @@ export async function runAutopilotCycle(): Promise<AgentTask[]> {
     }
   }
 
-  // Follow-ups
   if (config.followUpEnabled) {
     const lastFollowUp = config.lastFollowUp ? new Date(config.lastFollowUp) : null;
     const hoursSinceLastFollowUp = lastFollowUp ? (now.getTime() - lastFollowUp.getTime()) / 3600000 : Infinity;
@@ -272,7 +318,6 @@ export async function runAutopilotCycle(): Promise<AgentTask[]> {
     }
   }
 
-  // Briefing
   if (config.briefingEnabled) {
     const lastBriefing = config.lastBriefing ? new Date(config.lastBriefing) : null;
     const today = now.toDateString();
@@ -288,19 +333,16 @@ export async function runAutopilotCycle(): Promise<AgentTask[]> {
     }
   }
 
-  // Execute all tasks
   const results: AgentTask[] = [];
   for (const task of tasks) {
     results.push(await executeAgentTask(task));
   }
 
-  // Save updated config
   saveAutopilotConfig(config);
 
-  // Save autopilot log
   const log = readLocalJson<AgentTask>("autopilot-log.json");
   log.push(...results);
-  writeLocalJson("autopilot-log.json", log.slice(-100)); // Keep last 100
+  writeLocalJson("autopilot-log.json", log.slice(-100));
 
   return results;
 }

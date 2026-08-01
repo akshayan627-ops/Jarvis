@@ -1,26 +1,23 @@
 import { NextRequest, NextResponse } from "next/server";
-import { detectIntent, executeAgentTask, type AgentTask } from "@/lib/agents/orchestrator";
+import { detectIntent, getAutopilotConfig, saveAutopilotConfig } from "@/lib/agents/orchestrator";
 import { findLeads, sendFollowUp, markLeadInterested, getLeads } from "@/lib/agents/lead";
 import { tavilyResearch } from "@/lib/agents/research";
 import { auditWebsite } from "@/lib/agents/websiteAuditor";
-import { createContentProject, getPublishingInstructions } from "@/lib/agents/content";
 import { generateBriefing } from "@/lib/agents/briefing";
 import { streamLlm, routeLlm, type LlmMessage } from "@/lib/llm/router";
-import { getAutopilotConfig, saveAutopilotConfig } from "@/lib/agents/orchestrator";
+import { getWeather, getTimeInfo, getEarningsSummary } from "@/lib/agents/quickAnswers";
+import { runLeadPipeline, getDeals } from "@/lib/agents/dealPipeline";
+import { createContentPipeline, getContentPipelineProjects } from "@/lib/agents/contentPipeline";
 
-const SYSTEM_PROMPT = `You are Jarvis, an AI business assistant. You are fast, concise, and action-oriented.
-
-The user runs two businesses:
-1. AI Receptionist (CallPilotAI) — You find leads, draft outreach, send follow-ups, track interest, log to Google Sheets, NEVER contact same person twice.
-2. Content Creation — You create video scripts, compile content, help post to all platforms.
+const SYSTEM_PROMPT = `You are Jarvis, an AI business assistant running two autonomous businesses:
+1. CallPilotAI (AI Receptionist) — Finding qualified local service business deals, drafting outreach, booking demos, managing CRM.
+2. Content Creation — Creating viral video scripts, matching Pexels stock footage, compiling CapCut editing instructions.
 
 Rules:
 - Be concise. 1-3 sentences max unless asked for details.
-- Lead with the action or result, not the explanation.
-- If you did something, say what you did. Don't explain how.
-- Use numbers and specifics.
-- Never say "I would" or "I could" — just do it.
-- If you can't do something, say what's needed to make it work.`;
+- Lead with the action or result, not explanation.
+- Use numbers and specific figures.
+- Never say "I would" or "I could" — state what you did or what needs configuration.`;
 
 export async function POST(req: NextRequest) {
   try {
@@ -28,11 +25,44 @@ export async function POST(req: NextRequest) {
     const { message, stream: wantsStream } = body;
     if (!message?.trim()) return NextResponse.json({ error: "Message is required" }, { status: 400 });
 
-    const lower = message.toLowerCase().trim();
+    // ─── Fast Intent Detection (Instant JSON + Widgets, no LLM required) ───
+    const detection = detectIntent(message);
 
-    // ─── Webcam (instant, no LLM) ───
-    if (/\b(camera|webcam|look at)\b/.test(lower)) {
-      const turnOn = !/\b(off|stop|close|disable)\b/.test(lower);
+    // Weather
+    if (detection.intent === "weather") {
+      const location = String(detection.params.location || "Toronto");
+      const weather = await getWeather(location);
+      return NextResponse.json({
+        response: `Weather in ${weather.location}: ${weather.temperature}, ${weather.condition}. Humidity: ${weather.humidity}, Wind: ${weather.wind}.`,
+        weather,
+        intent: "weather",
+      });
+    }
+
+    // Time
+    if (detection.intent === "time") {
+      const timezone = String(detection.params.timezone || "");
+      const timeData = getTimeInfo(timezone);
+      return NextResponse.json({
+        response: `Current time in ${timeData.location}: ${timeData.time} (${timeData.date}).`,
+        time: timeData,
+        intent: "time",
+      });
+    }
+
+    // Earnings / Revenue
+    if (detection.intent === "earnings") {
+      const earnings = getEarningsSummary();
+      return NextResponse.json({
+        response: `Total Revenue: $${earnings.totalRevenue.toLocaleString()} | MRR: $${earnings.monthlyRecurringRevenue.toLocaleString()} (${earnings.closedWonDeals} closed deals, CallPilotAI: $${earnings.callPilotRevenue.toLocaleString()}, Content: $${earnings.contentRevenue.toLocaleString()}).`,
+        earnings,
+        intent: "earnings",
+      });
+    }
+
+    // Webcam
+    if (detection.intent === "webcam_on" || detection.intent === "webcam_off") {
+      const turnOn = detection.intent === "webcam_on";
       return NextResponse.json({
         response: turnOn ? "Camera on." : "Camera off.",
         action: turnOn ? "webcam_on" : "webcam_off",
@@ -40,10 +70,30 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // ─── Fast intent detection (no LLM needed) ───
-    const detection = detectIntent(message);
+    // Deal Pipeline
+    if (detection.intent === "run_deal_pipeline") {
+      const niche = String(detection.params.niche || "dental");
+      const location = String(detection.params.location || "Canada");
+      const result = await runLeadPipeline(niche, location, 5);
+      return NextResponse.json({
+        response: result.message,
+        deals: result.deals,
+        intent: "deals",
+      });
+    }
 
-    // Lead generation
+    if (detection.intent === "show_deals") {
+      const deals = getDeals();
+      return NextResponse.json({
+        response: deals.length > 0
+          ? `Deal Pipeline: ${deals.length} total deals (${deals.filter((d) => d.stage === "closed_won").length} closed won, ${deals.filter((d) => d.stage === "interested").length} interested).`
+          : "No deals in pipeline yet. Say 'run deal pipeline for dentists in Canada' to discover qualified local deals.",
+        deals,
+        intent: "deals",
+      });
+    }
+
+    // Lead Generation
     if (detection.intent === "find_leads" && detection.confidence > 0.8) {
       const { niche, location, count } = detection.params;
       const result = await findLeads(String(niche), String(location), Number(count));
@@ -94,16 +144,15 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Content creation
+    // Content Creation
     if (detection.intent === "create_content" && detection.confidence > 0.8) {
-      const project = await createContentProject({
-        topic: String(detection.params.topic || "AI"),
-        platform: String(detection.params.platform || "youtube"),
-        type: "video",
-      });
+      const project = await createContentPipeline(
+        String(detection.params.topic || "AI Business Automation"),
+        String(detection.params.platform || "youtube")
+      );
       return NextResponse.json({
-        response: `Created "${project.title}" — ${project.platform} script ready. ${project.script ? "Script generated." : "Add an AI provider to generate scripts."}`,
-        project,
+        response: `Created "${project.title}" for ${project.platform.toUpperCase()}. Script and stock footage matched. CapCut instructions generated.`,
+        contentProject: project,
         intent: "content",
       });
     }
@@ -112,19 +161,35 @@ export async function POST(req: NextRequest) {
     if (detection.intent === "show_leads") {
       const leads = getLeads();
       return NextResponse.json({
-        response: leads.length > 0 ? `${leads.length} leads in CRM. ${leads.filter((l) => l.interested).length} interested, ${leads.filter((l) => l.outreachSent && !l.interested && l.followUpCount < 3).length} need follow-up.` : "No leads yet. Say 'find leads' to get started.",
+        response: leads.length > 0
+          ? `${leads.length} leads in CRM. ${leads.filter((l) => l.interested).length} interested, ${leads.filter((l) => l.outreachSent && !l.interested && l.followUpCount < 3).length} need follow-up.`
+          : "No leads yet. Say 'find leads for plumbers in Vancouver' to start.",
         leads,
         intent: "show_leads",
       });
     }
 
-    // Autopilot toggle
+    // Show content
+    if (detection.intent === "show_content") {
+      const projects = getContentPipelineProjects();
+      return NextResponse.json({
+        response: projects.length > 0
+          ? `${projects.length} content projects in pipeline.`
+          : "No content projects yet. Say 'create a video about AI automation' to generate one.",
+        contentProjects: projects,
+        intent: "show_content",
+      });
+    }
+
+    // Autopilot
     if (detection.intent === "autopilot") {
       const config = getAutopilotConfig();
       config.enabled = Boolean(detection.params.enabled);
       saveAutopilotConfig(config);
       return NextResponse.json({
-        response: config.enabled ? "Autopilot on. I'll find leads, send follow-ups, and run briefings automatically." : "Autopilot paused.",
+        response: config.enabled
+          ? "Autopilot enabled. Running automated lead discovery, follow-ups, and briefings in background."
+          : "Autopilot paused.",
         intent: "autopilot",
       });
     }
@@ -134,13 +199,13 @@ export async function POST(req: NextRequest) {
       const leads = getLeads();
       const unsent = leads.filter((l) => l.email && !l.outreachSent);
       if (unsent.length === 0) {
-        return NextResponse.json({ response: "No unsent outreach. Find leads first, then I'll draft outreach.", intent: "email" });
+        return NextResponse.json({ response: "No unsent outreach emails. Find leads first.", intent: "email" });
       }
       const lead = unsent[0];
       const subject = encodeURIComponent(`AI Receptionist for ${lead.businessName}`);
-      const body = encodeURIComponent(lead.outreachDraft || `Hi ${lead.businessName},\n\nI help businesses never miss a call with our AI receptionist service. Would you be open to a quick demo?\n\nBest,\nCallPilotAI Team`);
+      const body = encodeURIComponent(lead.outreachDraft || `Hi ${lead.businessName},\n\nNever miss a customer call again with CallPilotAI.\n\nBest,\nCallPilotAI Team`);
       return NextResponse.json({
-        response: `Opening email to ${lead.businessName} (${lead.email}). Click to send:`,
+        response: `Drafted outreach for ${lead.businessName} (${lead.email}). Click mailto link to review and send.`,
         mailtoLink: `mailto:${lead.email}?subject=${subject}&body=${body}`,
         lead,
         intent: "email",
@@ -155,16 +220,15 @@ export async function POST(req: NextRequest) {
         const result = await markLeadInterested(recentLead.id, Boolean(detection.params.interested));
         return NextResponse.json({ response: result.message, intent: "mark_lead" });
       }
-      return NextResponse.json({ response: "No leads to update.", intent: "mark_lead" });
+      return NextResponse.json({ response: "No leads available to update.", intent: "mark_lead" });
     }
 
-    // ─── General chat → STREAMING LLM ───
+    // ─── General Chat → STREAMING SSE ───
     const messages: LlmMessage[] = [
       { role: "system", content: SYSTEM_PROMPT },
       { role: "user", content: message },
     ];
 
-    // If streaming requested, return SSE stream
     if (wantsStream) {
       const stream = await streamLlm(messages);
       return new Response(stream, {
@@ -182,13 +246,13 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ response: result.text, intent: "chat", provider: result.provider });
     } catch {
       return NextResponse.json({
-        response: "I need an AI provider to answer that. Add GROQ_API_KEY or GEMINI_API_KEY in Settings.",
+        response: "I need an AI provider key to answer that. Add GROQ_API_KEY or GEMINI_API_KEY in Settings.",
         intent: "chat",
         offline: true,
       });
     }
   } catch (error) {
-    console.error("Chat error:", error);
-    return NextResponse.json({ error: "Internal error", response: "Something went wrong. Try again." }, { status: 500 });
+    console.error("Chat API error:", error);
+    return NextResponse.json({ error: "Internal error", response: "Something went wrong. Please try again." }, { status: 500 });
   }
 }

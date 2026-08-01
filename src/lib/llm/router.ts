@@ -1,4 +1,5 @@
 import { Groq } from "groq-sdk";
+import { getEnvVar } from "@/lib/server/settings";
 
 // ─── Types ───
 export interface LlmMessage {
@@ -21,10 +22,10 @@ function audit(event: string, data: Record<string, unknown>) {
 
 // ─── Provider: Groq (FASTEST — primary for speed) ───
 async function callGroq(messages: LlmMessage[], model?: string): Promise<LlmResult> {
-  const key = process.env.GROQ_API_KEY;
+  const key = getEnvVar("GROQ_API_KEY");
   if (!key) throw new Error("GROQ_API_KEY not set");
   const client = new Groq({ apiKey: key });
-  const m = model || process.env.GROQ_MODEL || "llama-3.1-8b-instant";
+  const m = model || getEnvVar("GROQ_MODEL") || "llama-3.1-8b-instant";
   const resp = await client.chat.completions.create({
     model: m,
     messages,
@@ -44,10 +45,10 @@ async function callGroq(messages: LlmMessage[], model?: string): Promise<LlmResu
 
 // ─── Groq Streaming ───
 export async function streamGroq(messages: LlmMessage[], model?: string): Promise<ReadableStream<Uint8Array>> {
-  const key = process.env.GROQ_API_KEY;
+  const key = getEnvVar("GROQ_API_KEY");
   if (!key) throw new Error("GROQ_API_KEY not set");
   const client = new Groq({ apiKey: key });
-  const m = model || process.env.GROQ_MODEL || "llama-3.1-8b-instant";
+  const m = model || getEnvVar("GROQ_MODEL") || "llama-3.1-8b-instant";
 
   const stream = await client.chat.completions.create({
     model: m,
@@ -79,9 +80,9 @@ export async function streamGroq(messages: LlmMessage[], model?: string): Promis
 
 // ─── Provider: Gemini ───
 async function callGemini(messages: LlmMessage[], model?: string): Promise<LlmResult> {
-  const key = process.env.GEMINI_API_KEY;
+  const key = getEnvVar("GEMINI_API_KEY");
   if (!key) throw new Error("GEMINI_API_KEY not set");
-  const m = model || process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const m = model || getEnvVar("GEMINI_MODEL") || "gemini-2.5-flash";
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${key}`;
   const contents = messages
     .filter((msg) => msg.role !== "system")
@@ -94,7 +95,7 @@ async function callGemini(messages: LlmMessage[], model?: string): Promise<LlmRe
   if (systemInstruction) body.systemInstruction = { parts: [{ text: systemInstruction.content }] };
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 60000);
+  const timeout = setTimeout(() => controller.abort(), 30000);
   try {
     const resp = await fetch(url, {
       method: "POST",
@@ -111,12 +112,12 @@ async function callGemini(messages: LlmMessage[], model?: string): Promise<LlmRe
   }
 }
 
-// ─── Provider: Ollama ───
+// ─── Provider: Ollama (10s timeout per specs) ───
 async function callOllama(messages: LlmMessage[], model?: string): Promise<LlmResult> {
-  const baseUrl = process.env.OLLAMA_URL || process.env.OLLAMA_BASE_URL || "http://localhost:11434";
-  const m = model || process.env.OLLAMA_MODEL || "qwen2.5-coder:7b";
+  const baseUrl = getEnvVar("OLLAMA_URL") || getEnvVar("OLLAMA_BASE_URL") || "http://localhost:11434";
+  const m = model || getEnvVar("OLLAMA_MODEL") || "qwen2.5-coder:7b";
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 45000);
+  const timeout = setTimeout(() => controller.abort(), 10000); // 10s timeout
   try {
     const resp = await fetch(`${baseUrl}/api/chat`, {
       method: "POST",
@@ -139,7 +140,8 @@ const PROVIDERS: Record<string, ProviderFn> = { groq: callGroq, gemini: callGemi
 
 export async function routeLlm(messages: LlmMessage[], preferredProvider?: string): Promise<LlmResult> {
   // Groq first for speed, then Gemini for smarts, then Ollama for offline
-  const order = (process.env.LLM_ROUTER_ORDER || "groq,gemini,ollama").split(",").map((s) => s.trim());
+  const orderStr = getEnvVar("LLM_ROUTER_ORDER") || "groq,gemini,ollama";
+  const order = orderStr.split(",").map((s) => s.trim());
   const queue = preferredProvider && PROVIDERS[preferredProvider]
     ? [preferredProvider, ...order.filter((p) => p !== preferredProvider)]
     : order;
@@ -168,7 +170,8 @@ export async function routeLlm(messages: LlmMessage[], preferredProvider?: strin
 // ─── Streaming Router ───
 export async function streamLlm(messages: LlmMessage[]): Promise<ReadableStream<Uint8Array>> {
   // Try Groq streaming first (fastest)
-  if (process.env.GROQ_API_KEY) {
+  const groqKey = getEnvVar("GROQ_API_KEY");
+  if (groqKey) {
     try {
       return await streamGroq(messages);
     } catch (err) {
@@ -187,11 +190,11 @@ export async function streamLlm(messages: LlmMessage[]): Promise<ReadableStream<
         controller.close();
       },
     });
-  } catch (err) {
+  } catch {
     const encoder = new TextEncoder();
     return new ReadableStream({
       start(controller) {
-        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ error: "No AI provider available. Add GROQ_API_KEY or GEMINI_API_KEY." })}\n\n`));
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify({ error: "No AI provider available. Add GROQ_API_KEY or GEMINI_API_KEY in Settings." })}\n\n`));
         controller.enqueue(encoder.encode(`data: [DONE]\n\n`));
         controller.close();
       },
@@ -200,12 +203,29 @@ export async function streamLlm(messages: LlmMessage[]): Promise<ReadableStream<
 }
 
 export async function getLlmStatus(): Promise<{ provider: string; status: string; model: string }[]> {
-  const order = (process.env.LLM_ROUTER_ORDER || "groq,gemini,ollama").split(",").map((s) => s.trim());
+  const orderStr = getEnvVar("LLM_ROUTER_ORDER") || "groq,gemini,ollama";
+  const order = orderStr.split(",").map((s) => s.trim());
   const results: { provider: string; status: string; model: string }[] = [];
   for (const name of order) {
-    if (name === "groq") results.push({ provider: "groq", status: process.env.GROQ_API_KEY ? "configured" : "not_configured", model: process.env.GROQ_MODEL || "llama-3.1-8b-instant" });
-    else if (name === "gemini") results.push({ provider: "gemini", status: process.env.GEMINI_API_KEY ? "configured" : "not_configured", model: process.env.GEMINI_MODEL || "gemini-2.5-flash" });
-    else if (name === "ollama") results.push({ provider: "ollama", status: process.env.OLLAMA_URL || process.env.OLLAMA_BASE_URL ? "configured" : "not_configured", model: process.env.OLLAMA_MODEL || "qwen2.5-coder:7b" });
+    if (name === "groq") {
+      results.push({
+        provider: "groq",
+        status: getEnvVar("GROQ_API_KEY") ? "configured" : "not_configured",
+        model: getEnvVar("GROQ_MODEL") || "llama-3.1-8b-instant",
+      });
+    } else if (name === "gemini") {
+      results.push({
+        provider: "gemini",
+        status: getEnvVar("GEMINI_API_KEY") ? "configured" : "not_configured",
+        model: getEnvVar("GEMINI_MODEL") || "gemini-2.5-flash",
+      });
+    } else if (name === "ollama") {
+      results.push({
+        provider: "ollama",
+        status: getEnvVar("OLLAMA_URL") || getEnvVar("OLLAMA_BASE_URL") ? "configured" : "not_configured",
+        model: getEnvVar("OLLAMA_MODEL") || "qwen2.5-coder:7b",
+      });
+    }
   }
   return results;
 }

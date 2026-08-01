@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 
-interface SettingsData {
+export interface SettingsData {
   [key: string]: string;
 }
 
@@ -23,11 +23,63 @@ export function readSettings(): SettingsData {
 
 export function writeSettings(data: SettingsData) {
   ensureDataDir();
-  fs.writeFileSync(SETTINGS_FILE, JSON.stringify(data, null, 2));
+  const current = readSettings();
+  const merged = { ...current, ...data };
+  fs.writeFileSync(SETTINGS_FILE, JSON.stringify(merged, null, 2));
+}
+
+// Convert UPPER_SNAKE_CASE to camelCase
+function toCamelCase(str: string): string {
+  return str.toLowerCase().replace(/_([a-z])/g, (_, letter) => letter.toUpperCase());
+}
+
+// Convert camelCase to UPPER_SNAKE_CASE
+function toSnakeCase(str: string): string {
+  return str.replace(/[A-Z]/g, (letter) => `_${letter}`).toUpperCase();
+}
+
+/**
+ * Design Decision #1:
+ * getEnvVar() checks data/settings.json FIRST, then process.env.
+ * ALL server-side env lookups must use this — never raw process.env.
+ */
+export function getEnvVar(key: string): string {
+  const settings = readSettings();
+
+  // Try direct key match in settings.json
+  if (settings[key] && settings[key].trim() !== "") {
+    return settings[key].trim();
+  }
+
+  // Try camelCase version in settings.json
+  const camelKey = toCamelCase(key);
+  if (settings[camelKey] && settings[camelKey].trim() !== "") {
+    return settings[camelKey].trim();
+  }
+
+  // Try UPPER_SNAKE_CASE version in settings.json
+  const snakeKey = toSnakeCase(key);
+  if (settings[snakeKey] && settings[snakeKey].trim() !== "") {
+    return settings[snakeKey].trim();
+  }
+
+  // Check process.env
+  if (process.env[key] && process.env[key]?.trim() !== "") {
+    return process.env[key]!.trim();
+  }
+
+  if (process.env[camelKey] && process.env[camelKey]?.trim() !== "") {
+    return process.env[camelKey]!.trim();
+  }
+
+  if (process.env[snakeKey] && process.env[snakeKey]?.trim() !== "") {
+    return process.env[snakeKey]!.trim();
+  }
+
+  return "";
 }
 
 export function updateEnvFromSettings(settings: SettingsData) {
-  // Map settings keys to env var names
   const envMap: Record<string, string> = {
     groqApiKey: "GROQ_API_KEY",
     geminiApiKey: "GEMINI_API_KEY",
@@ -39,6 +91,10 @@ export function updateEnvFromSettings(settings: SettingsData) {
     piperExe: "PIPER_EXE",
     piperModel: "PIPER_MODEL",
     browserbaseApiKey: "BROWSERBASE_API_KEY",
+    pexelsApiKey: "PEXELS_API_KEY",
+    callpilotDashboardUrl: "CALLPILOT_DASHBOARD_URL",
+    meetingLinkTemplate: "MEETING_LINK_TEMPLATE",
+    aiVideoToolUrl: "AI_VIDEO_TOOL_URL",
     defaultLeadCountry: "DEFAULT_LEAD_COUNTRY",
     defaultLeadRegion: "DEFAULT_LEAD_REGION",
     googleClientId: "GOOGLE_CLIENT_ID",
@@ -46,9 +102,11 @@ export function updateEnvFromSettings(settings: SettingsData) {
   };
 
   // Update process.env at runtime
-  for (const [settingKey, envKey] of Object.entries(envMap)) {
-    if (settings[settingKey] !== undefined) {
-      process.env[envKey] = settings[settingKey];
+  for (const [settingKey, value] of Object.entries(settings)) {
+    if (value !== undefined && value !== null) {
+      const envKey = envMap[settingKey] || toSnakeCase(settingKey);
+      process.env[envKey] = value;
+      process.env[settingKey] = value;
     }
   }
 
@@ -63,7 +121,6 @@ function updateEnvFile(settings: SettingsData, envMap: Record<string, string>) {
   try {
     envContent = fs.readFileSync(envPath, "utf-8");
   } catch {
-    // Create from example
     try {
       const examplePath = path.join(process.cwd(), ".env.example");
       envContent = fs.readFileSync(examplePath, "utf-8");
@@ -72,14 +129,14 @@ function updateEnvFile(settings: SettingsData, envMap: Record<string, string>) {
     }
   }
 
-  for (const [settingKey, envKey] of Object.entries(envMap)) {
-    if (settings[settingKey] !== undefined) {
-      const value = settings[settingKey];
+  for (const [settingKey, val] of Object.entries(settings)) {
+    if (val !== undefined && val !== null) {
+      const envKey = envMap[settingKey] || toSnakeCase(settingKey);
       const regex = new RegExp(`^${envKey}=.*$`, "m");
       if (regex.test(envContent)) {
-        envContent = envContent.replace(regex, `${envKey}=${value}`);
+        envContent = envContent.replace(regex, `${envKey}=${val}`);
       } else {
-        envContent += `\n${envKey}=${value}`;
+        envContent += `\n${envKey}=${val}`;
       }
     }
   }
@@ -88,18 +145,27 @@ function updateEnvFile(settings: SettingsData, envMap: Record<string, string>) {
 }
 
 export function getSettingStatus(): Record<string, { configured: boolean; masked?: string }> {
-  const settings = readSettings();
   const envKeys = [
-    "GROQ_API_KEY", "GEMINI_API_KEY", "TAVILY_API_KEY", "DATABASE_URL",
-    "GOOGLE_SHEETS_WEBHOOK_URL", "OLLAMA_URL", "BROWSERBASE_API_KEY",
+    "GROQ_API_KEY",
+    "GEMINI_API_KEY",
+    "TAVILY_API_KEY",
+    "DATABASE_URL",
+    "GOOGLE_SHEETS_WEBHOOK_URL",
+    "OLLAMA_URL",
+    "BROWSERBASE_API_KEY",
+    "PEXELS_API_KEY",
+    "CALLPILOT_DASHBOARD_URL",
+    "MEETING_LINK_TEMPLATE",
+    "GOOGLE_CLIENT_ID",
+    "GOOGLE_CLIENT_SECRET",
   ];
 
   const result: Record<string, { configured: boolean; masked?: string }> = {};
   for (const key of envKeys) {
-    const value = settings[key] || process.env[key] || "";
+    const value = getEnvVar(key);
     result[key] = {
       configured: !!value,
-      masked: value ? value.slice(0, 4) + "..." + value.slice(-4) : undefined,
+      masked: value ? (value.length > 8 ? value.slice(0, 4) + "..." + value.slice(-4) : "••••") : undefined,
     };
   }
   return result;

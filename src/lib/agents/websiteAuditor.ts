@@ -60,8 +60,8 @@ export async function auditWebsite(url: string): Promise<AuditResult> {
   const hasContactPage = /contact/i.test(html);
   findings.push({
     category: "Contact Information",
-    status: hasEmail && hasPhone ? "good" : hasEmail || hasPhone ? "warning" : "missing",
-    detail: hasEmail && hasPhone ? "Email and phone found" : hasEmail ? "Email found, no phone" : hasPhone ? "Phone found, no email" : "No contact info found",
+    status: (hasEmail && hasPhone) || (hasContactPage && (hasEmail || hasPhone)) ? "good" : hasEmail || hasPhone || hasContactPage ? "warning" : "missing",
+    detail: hasEmail && hasPhone ? "Email and phone found" : hasContactPage ? "Contact page detected" : hasEmail ? "Email found, no phone" : hasPhone ? "Phone found, no email" : "No contact info found",
   });
 
   // Check for booking/appointment

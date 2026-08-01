@@ -8,31 +8,42 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const body = await req.json();
+  try {
+    const body = await req.json();
 
-  // Validate keys
-  const allowedKeys = [
-    "groqApiKey", "geminiApiKey", "tavilyApiKey", "databaseUrl",
-    "googleSheetsWebhookUrl", "ollamaUrl", "ollamaModel",
-    "piperExe", "piperModel", "browserbaseApiKey",
-    "defaultLeadCountry", "defaultLeadRegion",
-    "googleClientId", "googleClientSecret",
-  ];
+    const allowedKeys = [
+      "groqApiKey", "GROQ_API_KEY",
+      "geminiApiKey", "GEMINI_API_KEY",
+      "tavilyApiKey", "TAVILY_API_KEY",
+      "databaseUrl", "DATABASE_URL",
+      "googleSheetsWebhookUrl", "GOOGLE_SHEETS_WEBHOOK_URL",
+      "ollamaUrl", "OLLAMA_URL", "ollamaModel", "OLLAMA_MODEL",
+      "piperExe", "PIPER_EXE", "piperModel", "PIPER_MODEL",
+      "browserbaseApiKey", "BROWSERBASE_API_KEY",
+      "pexelsApiKey", "PEXELS_API_KEY",
+      "callpilotDashboardUrl", "CALLPILOT_DASHBOARD_URL",
+      "meetingLinkTemplate", "MEETING_LINK_TEMPLATE",
+      "aiVideoToolUrl", "AI_VIDEO_TOOL_URL",
+      "defaultLeadCountry", "DEFAULT_LEAD_COUNTRY",
+      "defaultLeadRegion", "DEFAULT_LEAD_REGION",
+      "googleClientId", "GOOGLE_CLIENT_ID",
+      "googleClientSecret", "GOOGLE_CLIENT_SECRET",
+      "googleConnected",
+    ];
 
-  const filtered: Record<string, string> = {};
-  for (const key of allowedKeys) {
-    if (body[key] !== undefined) {
-      filtered[key] = String(body[key]);
+    const filtered: Record<string, string> = {};
+    for (const key of Object.keys(body)) {
+      if (allowedKeys.includes(key)) {
+        filtered[key] = String(body[key]);
+      }
     }
+
+    writeSettings(filtered);
+    updateEnvFromSettings(filtered);
+
+    return NextResponse.json({ success: true, keys: Object.keys(filtered), status: getSettingStatus() });
+  } catch (err) {
+    console.error("Settings POST error:", err);
+    return NextResponse.json({ error: "Failed to save settings" }, { status: 500 });
   }
-
-  // Save to settings
-  const current = readSettings();
-  const updated = { ...current, ...filtered };
-  writeSettings(updated);
-
-  // Update env vars at runtime and .env.local
-  updateEnvFromSettings(filtered);
-
-  return NextResponse.json({ success: true, keys: Object.keys(filtered) });
 }

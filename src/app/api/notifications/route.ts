@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getDb } from "@/db";
 import { notifications } from "@/db/schema";
-import { readLocalJson, writeLocalJson } from "@/lib/local-store";
+import { readLocalJson } from "@/lib/local-store";
 import { desc } from "drizzle-orm";
 
 interface LocalNotification {

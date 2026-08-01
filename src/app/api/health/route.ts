@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getEnvVar } from "@/lib/server/settings";
 
 export async function GET() {
   return NextResponse.json({
@@ -7,11 +8,13 @@ export async function GET() {
     version: "1.0.0",
     timestamp: new Date().toISOString(),
     providers: {
-      groq: !!process.env.GROQ_API_KEY,
-      gemini: !!process.env.GEMINI_API_KEY,
-      tavily: !!process.env.TAVILY_API_KEY,
-      database: !!process.env.DATABASE_URL,
-      ollama: !!(process.env.OLLAMA_URL || process.env.OLLAMA_BASE_URL),
+      groq: !!getEnvVar("GROQ_API_KEY"),
+      gemini: !!getEnvVar("GEMINI_API_KEY"),
+      tavily: !!getEnvVar("TAVILY_API_KEY"),
+      database: !!getEnvVar("DATABASE_URL"),
+      ollama: !!(getEnvVar("OLLAMA_URL") || getEnvVar("OLLAMA_BASE_URL")),
+      google: !!getEnvVar("GOOGLE_CLIENT_ID"),
+      pexels: !!getEnvVar("PEXELS_API_KEY"),
     },
   });
 }
